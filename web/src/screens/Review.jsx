@@ -73,6 +73,13 @@ export default function Review({ ym }) {
     for (const c of charges) await send("PUT", `transactions/${c.id}/override`, { kind: "spending", category: FORGOTTEN });
     await refetch();
   });
+  // Paying a card or moving money between his own accounts is not spending. For a named shop this
+  // makes its rule, so the next one is recognised without asking.
+  const notSpending = (charge, group) => run(async () => {
+    if (group) await send("POST", `transactions/${charge.id}/merchant-rule`, { kind: "transfer" });
+    else await send("PUT", `transactions/${charge.id}/override`, { kind: "transfer" });
+    await refetch();
+  });
   const old = ym ? [] : oldAndSmall(review.unplaced);
   const confirm = (charge, kind) => run(async () => {
     await send("PUT", `transactions/${charge.id}/override`, { kind });
@@ -173,6 +180,11 @@ export default function Review({ ym }) {
       {picking && (
         <Sheet title={`Category for ${picking.group ? picking.group.merchant : picking.charge.description}`}
           onClose={() => setPicking(null)}>
+          <button type="button" className="btn ghost wide not-spending" onClick={() => {
+            const { charge, group } = picking;
+            setPicking(null);
+            notSpending(charge, group);
+          }}>Not spending: paid a card or moved money</button>
           <CategoryPicker value={null} onPick={(category) => {
             const { charge, group } = picking;
             setPicking(null);

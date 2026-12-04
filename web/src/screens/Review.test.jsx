@@ -241,6 +241,27 @@ describe("Review", () => {
     expect(await screen.findByRole("heading", { name: "1 to place" })).toBeInTheDocument();
   });
 
+  it("a shop that was really a card payment or a move of money is marked not spending, for all its charges", async () => {
+    show();
+    send.mockImplementation(async () => { current = { ...REVIEW, unplaced: [REVIEW.unplaced[1]] }; return {}; });
+    const user = userEvent.setup();
+    render(<Review ym="2026-01" />);
+    await user.click(await screen.findByRole("button", { name: "Choose a category for CORNER CAFE" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Not spending/ }));
+    expect(send.mock.calls).toEqual([["POST", "transactions/21/merchant-rule", { kind: "transfer" }]]);
+    expect(await screen.findByRole("heading", { name: "1 to place" })).toBeInTheDocument();
+  });
+
+  it("a charge with no shop name is marked not spending by itself", async () => {
+    show();
+    send.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<Review ym="2026-01" />);
+    await user.click(await screen.findByRole("button", { name: "Choose a category for MYSTERY ONE" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Not spending/ }));
+    expect(send.mock.calls).toEqual([["PUT", "transactions/31/override", { kind: "transfer" }]]);
+  });
+
   it("with no month, one button files every old, small charge as can't remember and leaves the rest", async () => {
     vi.useFakeTimers({ now: new Date("2026-11-15T12:00:00"), toFake: ["Date"] });
     const old = (id, extra) => tx(id, { date: "2026-03-01", merchant: "OLD SHOP", ...extra });

@@ -522,3 +522,6 @@ a.figures > .kept { color: var(--ink); }
 .stack { display: flex; flex-direction: column; min-width: 0; text-align: left; }
 .nowrap { white-space: nowrap; flex: none; }
 .stack.right { text-align: right; align-items: flex-end; }
+
+/* the "not spending" answer above the category list in the review sheet */
+.btn.not-spending { display: block; width: 100%; margin-bottom: 8px; }
