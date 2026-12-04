@@ -525,3 +525,8 @@ a.figures > .kept { color: var(--ink); }
 
 /* the "not spending" answer above the category list in the review sheet */
 .btn.not-spending { display: block; width: 100%; margin-bottom: 8px; }
+
+/* the files screen: one stacked entry per file */
+.files li { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--line, rgba(128,128,128,.25)); }
+.files li .btn { align-self: flex-start; margin-top: 6px; }
+.files .note { margin-top: 6px; }

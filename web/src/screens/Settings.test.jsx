@@ -16,6 +16,7 @@ describe("Settings", () => {
     await userEvent.click(screen.getByRole("button", { name: "Hidden" }));
     expect(setPref).toHaveBeenCalledWith("hide", true);
     expect(screen.getByRole("link", { name: "Open Plan" })).toHaveAttribute("href", "#/plan");
+    expect(screen.getByRole("link", { name: "Manage files" })).toHaveAttribute("href", "#/files");
     expect(screen.getByText(/^Version .+, \d\d:\d\d$/)).toBeInTheDocument();
   });
 });

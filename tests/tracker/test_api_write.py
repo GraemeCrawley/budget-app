@@ -214,3 +214,13 @@ def test_a_write_while_the_ledger_is_busy_is_a_plain_503_not_a_crash(client, mon
     monkeypatch.setattr(api, "open_db", busy)
     r = client.post("/api/v1/months/2026-01/reviewed")
     assert (r.status_code, r.json()["detail"]) == (503, "the ledger is busy; try again in a moment")
+
+
+def test_files_are_listed_and_the_newest_of_an_account_can_be_removed(client):
+    held = client.get("/api/v1/files").json()["files"]
+    assert [(f["name"], f["removable"]) for f in held] == [("card2", True), ("card", False), ("chq", True)]
+    assert client.delete(f"/api/v1/files/{held[1]['id']}").status_code == 409
+    assert client.delete("/api/v1/files/9999").status_code == 404
+    gone = client.delete(f"/api/v1/files/{held[0]['id']}").json()
+    assert gone["removed"] == 2 and [f["name"] for f in gone["files"]] == ["card", "chq"]
+    assert client.get("/api/v1/transactions", params={"month": "2026-02"}).json()["transactions"] == []

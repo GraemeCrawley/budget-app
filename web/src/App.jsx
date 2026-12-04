@@ -6,6 +6,7 @@ import Add from "./screens/Add.jsx";
 import Block from "./screens/Block.jsx";
 import Charge from "./screens/Charge.jsx";
 import Charges from "./screens/Charges.jsx";
+import Files from "./screens/Files.jsx";
 import Home from "./screens/Home.jsx";
 import Month from "./screens/Month.jsx";
 import Months from "./screens/Months.jsx";
@@ -38,6 +39,7 @@ export default function App() {
   else if (route.name === "add") screen = <Add key={key} />;
   else if (route.name === "charges") screen = <Charges key={key} ym={route.params.ym} />;
   else if (route.name === "plan") screen = <Plan key={key} />;
+  else if (route.name === "files") screen = <Files key={key} />;
   else if (route.name === "review") screen = <Review key={key} ym={route.params.ym} />;
   else if (route.name === "settings") screen = <Settings key={key} prefs={prefs} setPref={setPref} />;
   else screen = null;

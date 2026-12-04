@@ -11,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from tracker import plan, push
+from tracker import files, plan, push
 from tracker.blocks import BLOCKS, CATEGORY_BLOCK, block_of
 from tracker.classify import classify
 from tracker.corrections import clear_override, correct_merchant, count_merchant_charges, known_categories, set_override
@@ -204,6 +204,24 @@ def patch_account(key: str, body: AccountPatch, user_id: int = Depends(current_u
             for column, value in given.items():  # column names come from the two fixed fields above
                 conn.execute(f"UPDATE accounts SET {column} = ? WHERE user_id = ? AND key = ?", (value, user_id, key))
         return _account_dicts(conn, user_id, key)[0]
+
+
+@router.get("/files")
+def get_files(user_id: int = Depends(current_user)):
+    with _db() as conn:
+        return {"files": files.list_files(conn, user_id)}
+
+
+@router.delete("/files/{batch_id}")
+def delete_file(batch_id: int, user_id: int = Depends(current_user)):
+    with _db_write() as conn:
+        try:
+            removed = files.remove_file(conn, user_id, batch_id)
+        except LookupError:
+            raise HTTPException(status_code=404, detail="no such file")
+        except files.NotNewest:
+            raise HTTPException(status_code=409, detail="a newer file of this account has to be removed first")
+        return {"removed": removed, "files": files.list_files(conn, user_id)}
 
 
 FORM_OVERHEAD_BYTES = 64 * 1024

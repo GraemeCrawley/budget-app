@@ -30,6 +30,10 @@ export default function Settings({ prefs, setPref }) {
         <h2>Savings target and budgets</h2>
         <a className="btn ghost" href="#/plan">Open Plan</a>
       </section>
+      <section className="panel">
+        <h2>Files you have added</h2>
+        <a className="btn ghost" href="#/files">Manage files</a>
+      </section>
       <p className="small muted">Theme, text size and hidden amounts are kept on this phone only.</p>
       <p className="small muted">Version {versionWords()}</p>
     </div>

@@ -593,6 +593,25 @@ function patchPeriod(id, body) {
 
 // reminders on the phone: how many phones are subscribed, and the last notification sent
 const push = { phones: 0, last: null };
+// the files screen: every batch, newest first; an account's newest can be removed
+function fileList() {
+  const newest = {};
+  for (const b of state.batches) newest[b.account] = Math.max(newest[b.account] ?? 0, b.id);
+  return [...state.batches].sort((x, y) => y.id - x.id).map((b) => ({
+    id: b.id, account: b.account, account_name: state.accounts.find((a) => a.key === b.account)?.name ?? b.account,
+    kind: b.kind, period_start: b.period_start, period_end: b.period_end,
+    name: `${b.account}-${b.period_start.slice(0, 7)}.csv`, received_at: `${b.received ?? b.period_end}T09:00:00`,
+    charges: state.transactions.filter((t) => t.batch === b.id && !t.superseded).length, removable: newest[b.account] === b.id }));
+}
+function removeFile(id) {
+  const f = fileList().find((x) => x.id === Number(id));
+  if (!f) return [404, { detail: "no such file" }];
+  if (!f.removable) return [409, { detail: "a newer file of this account has to be removed first" }];
+  state.transactions = state.transactions.filter((t) => t.batch !== f.id);
+  state.batches = state.batches.filter((b) => b.id !== f.id);
+  return [200, { removed: f.charges, files: fileList() }];
+}
+
 // the plan: the savings target and a couple of budgets to look at
 const plan = { target: 0.15, budgets: [{ category: "Groceries", cents: 45000, period: "month" },
   { category: "Dining & delivery", cents: 12000, period: "month" }, { category: "Travel", cents: 200000, period: "year" }] };
@@ -618,6 +637,8 @@ const ROUTES = [
   ["PATCH", "accounts/([a-z0-9-]+)", (m, q, body) => patchAccount(m[1], body || {})],
   ["POST", "uploads", (m, q, body) => takeUpload(body)],
   ["PATCH", "batches/(\\d+)/period", (m, q, body) => patchPeriod(m[1], body || {})],
+  ["GET", "files", () => [200, { files: fileList() }]],
+  ["DELETE", "files/(\\d+)", (m) => removeFile(m[1])],
   ["GET", "plan", () => [200, plan]],
   ["PUT", "plan/target", (m, q, body) => { plan.target = body.target; return [200, plan]; }],
   ["PUT", "plan/budgets", (m, q, body) => {
