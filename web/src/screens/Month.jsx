@@ -3,6 +3,7 @@
 import { get } from "../api.js";
 import BigCharges from "../components/BigCharges.jsx";
 import Budgets from "../components/Budgets.jsx";
+import LastMonth from "../components/LastMonth.jsx";
 import Loading from "../components/Loading.jsx";
 import Problem from "../components/Problem.jsx";
 import UsualBar from "../components/UsualBar.jsx";
@@ -120,6 +121,8 @@ export default function Month({ ym }) {
       <a className="btn ghost" href={`#/charges/${m.month}`}>All purchases in {monthOnly(m.month)}</a>
 
       <DailyChart ym={m.month} before={prev} through={m.complete ? null : earliest} />
+
+      <LastMonth month={m} before={months[index - 1]} />
 
       <section className="panel" aria-labelledby="where">
         <div className="row">
