@@ -28,6 +28,11 @@ describe("ChargeRow", () => {
       .toBeInTheDocument();
   });
 
+  it("says which month a share of a bill counts toward", () => {
+    render(<ChargeRow charge={charge({ counts_in: ["2026-08", "2026-09"] })} onOpen={() => {}} />);
+    expect(screen.getByText("for August and September")).toBeInTheDocument();
+  });
+
   it("stays one button that opens the charge", async () => {
     const onOpen = vi.fn();
     render(<ChargeRow charge={charge()} detail onOpen={onOpen} />);

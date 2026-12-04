@@ -31,7 +31,8 @@ def test_transaction_rows_carry_the_full_object(client):
     assert t == {"id": t["id"], "date": "2026-01-05", "amount_cents": -4500, "description": "INVENTED GROCER 12",
                  "account": "card", "account_name": "Card", "kind": "spending", "category": "Groceries",
                  "block": "Food", "one_off": False, "provisional": t["provisional"],
-                 "why": "rule: grocery stores", "guessed": False, "merchant": "INVENTED GROCER 12"}
+                 "why": "rule: grocery stores", "guessed": False, "merchant": "INVENTED GROCER 12",
+                 "counts_in": None}
 
 
 def test_get_one_transaction_counts_the_merchant_charges(client):

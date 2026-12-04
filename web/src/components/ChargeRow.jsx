@@ -2,7 +2,7 @@
 // `onOpen(charge)` is called when it is tapped. A charge not yet on a statement carries a small
 // "unconfirmed" mark. With `detail` the row also shows what the bank called the charge, and where
 // and when it happened, so a charge can be recognised; the whole row is still one tap target.
-import { exact, longDate, shortDate } from "../money.js";
+import { exact, longDate, monthOnly, shortDate } from "../money.js";
 
 const KIND_WORDS = { income: "Income", transfer: "Not counted", saving: "Saved" };
 
@@ -19,6 +19,7 @@ export default function ChargeRow({ charge, onOpen, detail = false }) {
         <strong>{heading}</strong>
         <span className="small muted">
           {detail || !charge.account_name ? label : `${label} · ${charge.account_name}`}
+          {charge.counts_in && <span className="mark">{` for ${charge.counts_in.map(monthOnly).join(" and ")}`}</span>}
           {charge.provisional && <span className="mark"> unconfirmed</span>}
           {charge.first_time && <span className="mark"> new</span>}
         </span>

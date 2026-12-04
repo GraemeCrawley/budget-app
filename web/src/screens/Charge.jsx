@@ -91,7 +91,7 @@ export default function Charge({ id }) {
     return <Problem error={stale} message="Saved, but couldn't reload this charge. Try again." onRetry={reload} />;
   }
 
-  const month = t.date.slice(0, 7);
+  const month = t.counts_in?.[0] ?? t.date.slice(0, 7);
   const backHref = t.block ? `#/block/${month}/${encodeURIComponent(t.block)}` : `#/month/${month}`;
   const backLabel = t.block ? `${t.block}, ${monthName(month)}` : monthName(month);
   const spending = SPENDING_LIKE.includes(t.kind);
@@ -110,8 +110,15 @@ export default function Charge({ id }) {
           <div><dt>Account</dt><dd>{t.account_name}</dd></div>
           <div><dt>Category</dt><dd>{t.category || "None"}</dd></div>
           <div><dt>Counted as</dt><dd>{COUNTED[t.kind] ?? t.kind}</dd></div>
+          {t.counts_in && <div><dt>Counts toward</dt><dd>{t.counts_in.map(monthName).join(" and ")}</dd></div>}
         </dl>
         <p className="small muted">{`Why: ${t.why}`}</p>
+        {t.counts_in && (
+          <p className="small muted">
+            {t.counts_in.length > 1 ? "A payment this size covers more than one month's share, so it is split between them."
+              : "The month it arrived in already had a share, so this one counts toward the next."}
+          </p>
+        )}
         {t.provisional && <p className="note">Not yet confirmed by a statement</p>}
         {t.guessed && t.kind === "income" && <p className="note">This looks like income. Is it?</p>}
       </section>

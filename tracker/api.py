@@ -98,10 +98,11 @@ def one_month(ym: str = Path(pattern=YM_PATTERN), user_id: int = Depends(current
             raise HTTPException(status_code=404, detail="no data for that month")
         groups: dict[tuple[str, str], list[int]] = {}
         for c in classified:
-            if c.date[:7] == ym and c.kind in SPENDING_LIKE:
-                entry = groups.setdefault((c.category, block_of(c)), [0, 0])
-                entry[0] -= c.amount_cents
-                entry[1] += 1
+            for month, cents in c.counted():
+                if month == ym and c.kind in SPENDING_LIKE:
+                    entry = groups.setdefault((c.category, block_of(c)), [0, 0])
+                    entry[0] -= cents
+                    entry[1] += 1
         categories = [{"category": cat, "block": block, "cents": v[0], "count": v[1]}
                       for (cat, block), v in groups.items()]
         categories.sort(key=lambda r: (-r["cents"], r["category"]))
@@ -116,14 +117,19 @@ def transactions(month: str | None = Query(default=None, pattern=YM_PATTERN), bl
     with _db() as conn:
         out = []
         for c in classify(conn, user_id):
-            if month is not None and c.date[:7] != month:
+            # with a month, a row is listed where it counts, for the amount that counts there
+            cents = c.amount_cents if month is None else dict(c.counted()).get(month)
+            if cents is None:
                 continue
             row_block = block_of(c) if c.kind in SPENDING_LIKE else None
             if block is not None and row_block != block:
                 continue
             if category is not None and c.category != category:
                 continue
-            out.append(transaction_dict(c))
+            row = transaction_dict(c)
+            if cents != c.amount_cents:
+                row.update(amount_cents=cents, whole_cents=c.amount_cents)
+            out.append(row)
         out.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
         return {"transactions": out}
 

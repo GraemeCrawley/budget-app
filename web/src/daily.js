@@ -10,8 +10,13 @@ export function daysIn(ym) {
 
 // One row per day: {day, date, total, <group>: cents so far}. `through` (a date) ends the rows
 // early for a month still under way. A refund lowers its group's running figure, never below zero.
+// A share of a bill can count in a month other than the one it arrived in (`counts_in`); there it
+// is shown on the 1st, which is when that month's bill falls due.
+const countsIn = (t, ym) => (t.counts_in ? t.counts_in.includes(ym) : t.date.slice(0, 7) === ym);
+const when = (t, ym) => (t.date.slice(0, 7) === ym ? t.date : `${ym}-01`);
+
 export function dailyByGroup(transactions, ym, through = null) {
-  const spent = transactions.filter((t) => t.block && t.date.slice(0, 7) === ym);
+  const spent = transactions.filter((t) => t.block && countsIn(t, ym));
   const seen = new Set(spent.map((t) => t.block));
   const groups = [...BLOCK_ORDER.filter((g) => seen.has(g)), ...[...seen].filter((g) => !BLOCK_ORDER.includes(g)).sort()];
   const last = through && through.slice(0, 7) === ym ? +through.slice(8, 10) : daysIn(ym);
@@ -19,7 +24,7 @@ export function dailyByGroup(transactions, ym, through = null) {
   const days = [];
   for (let day = 1; day <= last; day += 1) {
     const date = `${ym}-${pad(day)}`;
-    for (const t of spent) if (t.date === date) running[t.block] -= t.amount_cents;
+    for (const t of spent) if (when(t, ym) === date) running[t.block] -= t.amount_cents;
     const row = { day, date, total: 0 };
     for (const g of groups) {
       row[g] = Math.max(0, running[g]);

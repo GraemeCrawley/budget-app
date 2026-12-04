@@ -3,6 +3,7 @@ import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
+from statistics import median, median_low
 
 from tracker.matching import rule_matches
 from tracker.merchant import merchant_key
@@ -10,6 +11,9 @@ from tracker.rules import Rule, load_rules
 
 PAIR_WINDOW_DAYS = 5
 SPENDING_LIKE = ("spending", "bucket", "offset")
+SHARED_BLOCK = "Bills"   # someone's share of a bill is spread by month only for monthly bills
+SHARE_FLOOR = 0.25       # money in this large against the usual monthly bill is a share of it, not a small repayment
+SHARE_REACH = 2          # a share counts at most this many months after the one it arrived in
 
 
 @dataclass
@@ -28,6 +32,18 @@ class Classified:
     guessed: bool  # true when no rule, override or card-payment pairing decided the row: the fallback did
     merchant_key: str = ""
     account_name: str = ""
+    # Where the amount counts when that is not simply the month it arrived in: ((month, cents), ...).
+    # Only someone's share of a monthly bill is ever moved or split (see _spread_shares).
+    parts: tuple = ()
+
+    @property
+    def month(self) -> str:
+        """The month this row counts in (the first, for a payment covering more than one)."""
+        return self.parts[0][0] if self.parts else self.date[:7]
+
+    def counted(self) -> tuple:
+        """((month, cents), ...): every month this row counts in and how much of it."""
+        return self.parts or ((self.date[:7], self.amount_cents),)
 
 
 def _overridden(row) -> bool:
@@ -60,6 +76,54 @@ def _pair_card_payments(rows: list, results: list, candidates: set) -> None:
             available.remove(best[1])
             results[best[1]] = dict(kind="transfer", category="", one_off=False, why="paid the card",
                                     guessed=False)
+
+
+def _next_month(ym: str) -> str:
+    year, month = int(ym[:4]), int(ym[5:])
+    return f"{year + 1}-01" if month == 12 else f"{year}-{month + 1:02d}"
+
+
+def _spread_shares(out: list) -> None:
+    """Count someone's share of a monthly bill toward the month it pays for.
+
+    A share is money in, filed against a bill's category, that is large against the usual monthly bill.
+    Shares rarely arrive one a month: one lands days before the month it is for, another pays two
+    months at once. In date order, each share takes the month it arrived in if that month has none
+    yet, otherwise the next month without one, up to SHARE_REACH months on; a payment of about two
+    shares takes two months. Small repayments stay where they arrived.
+    """
+    from tracker.blocks import CATEGORY_BLOCK  # blocks imports this module
+
+    by_category: dict[str, list] = {}
+    for c in out:
+        if c.kind in ("spending", "offset") and CATEGORY_BLOCK.get(c.category) == SHARED_BLOCK:
+            by_category.setdefault(c.category, []).append(c)
+    for rows in by_category.values():
+        billed: dict[str, int] = {}
+        for c in rows:
+            if c.kind == "spending" and c.amount_cents < 0:
+                billed[c.date[:7]] = billed.get(c.date[:7], 0) - c.amount_cents
+        if not billed:
+            continue
+        usual = median(billed.values())
+        shares = [c for c in rows if c.kind == "offset" and c.amount_cents >= SHARE_FLOOR * usual]
+        if not shares:
+            continue
+        unit = median_low(c.amount_cents for c in shares)
+        covered: set[str] = set()
+        for c in shares:  # rows are in date order
+            units = max(1, round(c.amount_cents / unit))
+            months, month = [], c.date[:7]
+            for _ in range(SHARE_REACH + 1):
+                if len(months) < units and month not in covered:
+                    months.append(month)
+                month = _next_month(month)
+            covered.update(months)
+            if not months or months == [c.date[:7]]:
+                continue  # nowhere free within reach, or simply its own month
+            each = c.amount_cents // len(months)
+            c.parts = tuple((m, each + (c.amount_cents - each * len(months) if i == 0 else 0))
+                            for i, m in enumerate(months))
 
 
 def classify(conn: sqlite3.Connection, user_id: int) -> list[Classified]:
@@ -104,4 +168,5 @@ def classify(conn: sqlite3.Connection, user_id: int) -> list[Classified]:
             result["category"] = "Uncategorised"  # spending is never shown without a category
         out.append(Classified(row["id"], row["account_key"], row["account_kind"], row["date"],
                               row["amount_cents"], row["description"], bool(row["provisional"]), merchant_key=key, account_name=row["account_name"], **result))
+    _spread_shares(out)
     return out

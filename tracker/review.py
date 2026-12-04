@@ -14,7 +14,9 @@ def transaction_dict(c: Classified) -> dict:
     return {"id": c.id, "date": c.date, "amount_cents": c.amount_cents, "description": c.description,
             "account": c.account_key, "account_name": c.account_name, "kind": c.kind, "category": c.category,
             "block": block_of(c) if c.kind in SPENDING_LIKE else None, "one_off": c.one_off,
-            "provisional": c.provisional, "why": c.why, "guessed": c.guessed, "merchant": c.merchant_key}
+            "provisional": c.provisional, "why": c.why, "guessed": c.guessed, "merchant": c.merchant_key,
+            # set only for a share of a bill that counts outside the month it arrived in, or in two months
+            "counts_in": [m for m, _ in c.parts] or None}
 
 
 def _newest_first(charges: list[Classified]) -> list[Classified]:
@@ -29,7 +31,7 @@ def review(conn: sqlite3.Connection, user_id: int, month: str | None) -> dict:
         if c.merchant_key and (c.merchant_key not in first_month or c.date[:7] < first_month[c.merchant_key]):
             first_month[c.merchant_key] = c.date[:7]
 
-    here = [c for c in classified if month is None or c.date[:7] == month]
+    here = [c for c in classified if month is None or c.month == month]
     spending = [c for c in here if c.kind in SPENDING_LIKE]
 
     # unplaced groups are by merchant key and sign, so a group's charges are all money out or all money in

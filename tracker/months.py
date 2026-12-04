@@ -34,7 +34,8 @@ def month_facts(conn: sqlite3.Connection, user_id: int,
     """Facts for every month. Pass `classified` (the user's classify() result) to avoid classifying again."""
     by_month: dict[str, list] = {}
     for c in classify(conn, user_id) if classified is None else classified:
-        by_month.setdefault(c.date[:7], []).append(c)
+        for month, cents in c.counted():
+            by_month.setdefault(month, []).append((c, cents))
     cov = coverage(conn, user_id)
     reviews = {r["month"]: r for r in conn.execute(
         "SELECT month, income_cents, spending_cents FROM month_reviews WHERE user_id = ?", (user_id,))}
@@ -44,14 +45,15 @@ def month_facts(conn: sqlite3.Connection, user_id: int,
         income = saving = food_out = food_home = 0
         blocks = {name: 0 for name in BLOCKS}
         categories: dict[str, dict[str, int]] = {}
-        for c in by_month[month]:
+        here = [c for c, _ in by_month[month]]
+        for c, cents in by_month[month]:
             if c.kind == "income":
-                income += c.amount_cents
+                income += cents
             elif c.kind == "saving":
-                saving -= c.amount_cents
+                saving -= cents
             elif c.kind in ("spending", "bucket", "offset"):
                 # spending and bucket money out is negative, an offset is money in: both subtract
-                amount = -c.amount_cents
+                amount = -cents
                 blocks[block_of(c)] += amount
                 within = categories.setdefault(block_of(c), {})
                 within[c.category] = within.get(c.category, 0) + amount
@@ -67,12 +69,12 @@ def month_facts(conn: sqlite3.Connection, user_id: int,
             savings_rate=round((income - spending) / income, 4) if income > 0 else None,
             blocks=blocks, categories=categories, food_out_cents=food_out, food_home_cents=food_home,
             complete=month_is_complete(cov, month),
-            provisional=any(c.provisional for c in by_month[month]),
-            one_off_income=any(c.kind == "income" and c.one_off for c in by_month[month]),
-            one_off_spending=any(c.kind == "spending" and c.one_off and c.amount_cents < 0 for c in by_month[month]),
-            uncategorised_count=sum(1 for c in by_month[month] if c.category == "Uncategorised"
+            provisional=any(c.provisional for c in here),
+            one_off_income=any(c.kind == "income" and c.one_off for c in here),
+            one_off_spending=any(c.kind == "spending" and c.one_off and c.amount_cents < 0 for c in here),
+            uncategorised_count=sum(1 for c in here if c.category == "Uncategorised"
                                     and c.kind not in ("transfer", "income", "saving")),
-            unconfirmed_income_count=sum(1 for c in by_month[month] if c.kind == "income" and c.guessed),
+            unconfirmed_income_count=sum(1 for c in here if c.kind == "income" and c.guessed),
             reviewed=seen is not None,
             changed_since_review=seen is not None and (seen["income_cents"], seen["spending_cents"]) != (income, spending)))
     return facts

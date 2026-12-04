@@ -19,6 +19,13 @@ describe("dailyByGroup", () => {
     expect(days[27]).toMatchObject({ Bills: 151000, Food: 5000, total: 156000 });
   });
 
+  it("a share of a bill that counts toward this month lowers it from the 1st, and not the month it arrived in", () => {
+    const share = { ...t("2026-01-29", 80000, "Bills"), counts_in: ["2026-02"] };
+    const rows = [t("2026-02-01", -200000, "Bills"), share];
+    expect(dailyByGroup(rows, "2026-02").days[0]).toMatchObject({ Bills: 120000 });
+    expect(dailyByGroup([t("2026-01-02", -200000, "Bills"), share], "2026-01").days[30]).toMatchObject({ Bills: 200000 });
+  });
+
   it("leaves out income and transfers (no group) and other months", () => {
     const { days } = dailyByGroup([
       t("2026-02-02", 400000, null), t("2026-01-31", -9900, "Food"), t("2026-02-02", -500, "Food")], "2026-02");

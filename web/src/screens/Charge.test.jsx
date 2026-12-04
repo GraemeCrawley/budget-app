@@ -42,6 +42,16 @@ beforeEach(() => {
 });
 
 describe("Charge", () => {
+
+  it("says which month a share of a bill counts toward, and goes back to that month", async () => {
+    show({ date: "2026-09-29", amount_cents: 80000, kind: "offset", category: "Rent", block: "Bills", counts_in: ["2026-10"] });
+    render(<Charge id="7" />);
+    expect(await screen.findByText("Counts toward")).toBeInTheDocument();
+    expect(screen.getByText("October 2026")).toBeInTheDocument();
+    expect(screen.getByText("The month it arrived in already had a share, so this one counts toward the next.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "‹ Bills, October 2026" })).toHaveAttribute("href", "#/block/2026-10/Bills");
+  });
+
   it("shows the exact amount, the raw description, the account and why it has its category", async () => {
     show();
     render(<Charge id="7" />);
